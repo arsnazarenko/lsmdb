@@ -3,12 +3,52 @@
  */
 package org.itmo.server;
 
-import org.itmo.lsmdb.LsmDb;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import org.itmo.lsmdb.sstable.*;
 
 public class Server {
+
+    public static String bytesString(byte[] block) {
+        var sb = new StringBuilder();
+        for (var b : block) {
+            sb.append(String.format("0x%02X ", b));
+        }
+        return sb.toString();
+    }
+
+    // 0x00 0x04 0x06 0x6B 0x65 0x79 0x30 0x76 0x61 0x6C 0x75 0x65 0x30 0x03 0x02
+    // 0x07 0x32 0x30 0x76 0x61 0x6C 0x75 0x65 0x32 0x30 0x00 0x00 0x00 0x00
+    // 0x00 0x00 0x00 0x01
     public static void main(String[] args) {
-        var lsmDbClass = LsmDb.class;
-        System.out.println(lsmDbClass.toString());
-        System.out.println("Hello from server");
+
+        BlockBuilder builder = new BlockBuilder(4);
+
+        var entries = IntStream.range(0, 6)
+                .mapToObj(v -> new String[] { "k" + String.valueOf(v), "v" + String.valueOf(v) })
+                .sorted((lhs, rhs) -> lhs[0].compareTo(rhs[0])).collect(Collectors.toList());
+
+        entries.forEach(entry -> builder.add(entry[0].getBytes(), entry[1].getBytes()));
+
+        byte[] block = builder.finish();
+        System.out.println("block len: " + block.length);
+        assert block != null;
+        assert block.length > 0;
+
+        System.out.printf("all: {%s}\n", bytesString(block));
+
+        BlockIterator iter = new BlockIterator(block);
+        System.out.println(iter);
+        iter.seekToFirst();
+        System.out.println(iter);
+
+        entries.forEach(entry -> {
+            assert iter.valid();
+            assert entry[0].equals(new String(iter.key()));
+            assert entry[1].equals(new String(iter.value()));
+            iter.next();
+        });
+        assert iter.next() == false;
+
     }
 }
