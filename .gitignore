@@ -2,12 +2,13 @@
 .gradle
 
 # Ignore Gradle build output directory
-*/build/
-build/
 
 # Ignore Kotlin plugin data
 .kotlin
 
-*/bin/
+**/build/
+**/bin/
+build/
+bin/
 
 AGENTS.md
