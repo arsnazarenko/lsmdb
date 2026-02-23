@@ -40,9 +40,11 @@ class MemTableTest {
         memTable.put(key("a"), val("1"));
         memTable.put(key("b"), val("2"));
 
-        memTable.delete(key("a"));
+        memTable.put(key("a"), new byte[0]);
 
-        assertNull(memTable.get(key("a")));
+        byte[] value = memTable.get(key("a"));
+        assertNotNull(value);
+        assertEquals(0, value.length);
         assertArrayEquals(val("2"), memTable.get(key("b")));
         assertEquals(2, memTable.size());
     }
@@ -50,9 +52,11 @@ class MemTableTest {
     @Test
     void testDeleteNonExistent() {
         MemTable memTable = new MemTable();
-        memTable.delete(key("a"));
+        memTable.put(key("a"), new byte[0]);
 
-        assertNull(memTable.get(key("a")));
+        byte[] value = memTable.get(key("a"));
+        assertNotNull(value);
+        assertEquals(0, value.length);
         assertEquals(1, memTable.size());
         assertEquals(1, memTable.sizeBytes());
     }
@@ -138,14 +142,14 @@ class MemTableTest {
         MemTable memTable = new MemTable();
         memTable.put(key("a"), val("1"));
         memTable.put(key("b"), val("2"));
-        memTable.delete(key("a"));
+        memTable.put(key("a"), new byte[0]);
 
         MemTableIterator iter = memTable.iterator();
 
         assertTrue(iter.hasNext());
         iter.next();
         assertArrayEquals(key("a"), iter.key());
-        assertNull(iter.value());
+        assertEquals(0, iter.value().length);
 
         assertTrue(iter.hasNext());
         iter.next();

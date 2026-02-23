@@ -79,7 +79,6 @@ public final class SsTableWriter implements AutoCloseable {
             output.writeInt(indexOffset);
             output.writeInt(indexSize);
             output.write(MAGIC);
-            output.flush();
         } finally {
             output.close();
         }

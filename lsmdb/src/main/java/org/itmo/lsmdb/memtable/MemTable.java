@@ -6,7 +6,7 @@ import org.jspecify.annotations.Nullable;
 
 public final class MemTable {
 
-    private final ConcurrentSkipListMap<byte[], Object> map;
+    private final ConcurrentSkipListMap<byte[], byte[]> map;
     private final AtomicLong sizeBytes;
 
     public MemTable() {
@@ -14,13 +14,15 @@ public final class MemTable {
         this.sizeBytes = new AtomicLong(0);
     }
 
-    public void put(byte[] key, byte @Nullable [] value) {
+    public void put(byte[] key, byte[] value) {
         if (key == null) {
             throw new IllegalArgumentException("key cannot be null");
         }
+        if (value == null) {
+            throw new IllegalArgumentException("value cannot be null");
+        }
 
-        Object actualValue = (value != null) ? value.clone() : Tombstone.INSTANCE;
-        Object oldValue = map.put(key.clone(), actualValue);
+        byte[] oldValue = map.put(key.clone(), value.clone());
         updateSize(key, value, oldValue);
     }
 
@@ -28,18 +30,11 @@ public final class MemTable {
         if (key == null) {
             throw new IllegalArgumentException("key cannot be null");
         }
-        Object value = map.get(key);
+        byte[] value = map.get(key);
         if (value == null) {
             return null;
         }
-        if (value == Tombstone.INSTANCE) {
-            return null;
-        }
-        return ((byte[]) value).clone();
-    }
-
-    public void delete(byte[] key) {
-        put(key, null);
+        return value.clone();
     }
 
     public int size() {
@@ -54,16 +49,11 @@ public final class MemTable {
         return new MemTableIterator(map.entrySet().iterator());
     }
 
-    private void updateSize(byte[] key, byte @Nullable [] value, Object oldValue) {
-        long delta = key.length;
-        if (value != null) {
-            delta += value.length;
-        }
-        if (oldValue != null && oldValue != Tombstone.INSTANCE) {
+    private void updateSize(byte[] key, byte[] value, byte[] oldValue) {
+        long delta = (long) key.length + value.length;
+        if (oldValue != null) {
             delta -= key.length;
-            delta -= ((byte[]) oldValue).length;
-        } else if (oldValue != null) {
-            delta -= key.length;
+            delta -= oldValue.length;
         }
         sizeBytes.addAndGet(delta);
     }

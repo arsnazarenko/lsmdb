@@ -3,12 +3,8 @@
  */
 package org.itmo.client;
 
-import org.itmo.lsmdb.LsmDb;
-
 public class Client {
     public static void main(String[] args) {
-        var lsmDbClass = LsmDb.class;
-        System.out.println(lsmDbClass.toString());
-        System.out.println("Hello from client");
+        System.out.println("Hello, world!");
     }
 }

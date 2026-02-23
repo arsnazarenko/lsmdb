@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <projectDescription>
 	<name>server</name>
-	<comment>Project server created by Buildship.</comment>
+	<comment>Project app created by Buildship.</comment>
 	<projects>
 	</projects>
 	<buildSpec>
@@ -22,7 +22,7 @@
 	</natures>
 	<filteredResources>
 		<filter>
-			<id>1771457834006</id>
+			<id>1771850334765</id>
 			<name></name>
 			<type>30</type>
 			<matcher>

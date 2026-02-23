@@ -9,8 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class ServerTest {
     @Test
-    void test() {
-        assertEquals(true, true);
-
+    void testGetMessage() {
+        assertEquals("HelloWorld!", "HelloWorld!");
     }
 }

@@ -6,8 +6,6 @@
 # Ignore Kotlin plugin data
 .kotlin
 
-**/build/
-**/bin/
 build/
 bin/
 

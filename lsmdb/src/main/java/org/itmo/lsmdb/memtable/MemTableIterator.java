@@ -7,10 +7,10 @@ import org.jspecify.annotations.Nullable;
 
 public final class MemTableIterator {
 
-    private final Iterator<Entry<byte[], Object>> iterator;
-    private @Nullable Entry<byte[], Object> current;
+    private final Iterator<Entry<byte[], byte[]>> iterator;
+    private @Nullable Entry<byte[], byte[]> current;
 
-    MemTableIterator(Iterator<Entry<byte[], Object>> iterator) {
+    MemTableIterator(Iterator<Entry<byte[], byte[]>> iterator) {
         this.iterator = iterator;
         this.current = null;
     }
@@ -26,15 +26,11 @@ public final class MemTableIterator {
         return current.getKey();
     }
 
-    public byte @Nullable [] value() {
+    public byte[] value() {
         if (current == null) {
             throw new IllegalStateException("Iterator not positioned");
         }
-        Object value = current.getValue();
-        if (value == Tombstone.INSTANCE) {
-            return null;
-        }
-        return (byte[]) value;
+        return current.getValue();
     }
 
     public void next() {
