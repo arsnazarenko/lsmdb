@@ -227,7 +227,7 @@ public final class BlockIterator {
         return Arrays.copyOfRange(data, keyStart, keyStart + nonShared);
     }
 
-    private int compareKeys(byte[] a, byte[] b) {
+    public static int compareKeys(byte[] a, byte[] b) {
         int minLen = Math.min(a.length, b.length);
         for (int i = 0; i < minLen; i++) {
             int cmp = (a[i] & 0xFF) - (b[i] & 0xFF);
