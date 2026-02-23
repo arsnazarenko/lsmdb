@@ -293,4 +293,173 @@ class LsmDbImplTest {
             }
         }
     }
+
+    @Test
+    void compactOnEmptyDatabaseDoesNothing(@TempDir Path tempDir) throws IOException {
+        LsmConfig config = LsmConfig.builder()
+                .dataDir(tempDir)
+                .memtableSizeBytes(100)
+                .build();
+
+        try (LsmDb db = new LsmDbImpl(config)) {
+            db.compact();
+        }
+    }
+
+    @Test
+    void compactRemovesTombstones(@TempDir Path tempDir) throws IOException {
+        LsmConfig config = LsmConfig.builder()
+                .dataDir(tempDir)
+                .memtableSizeBytes(100)
+                .build();
+
+        try (LsmDb db = new LsmDbImpl(config)) {
+            db.put("key1".getBytes(), "value1".getBytes());
+            db.put("key2".getBytes(), "value2".getBytes());
+            db.delete("key1".getBytes());
+        }
+
+        try (LsmDb db = new LsmDbImpl(config)) {
+            assertNotNull(db.get("key2".getBytes()));
+            assertNull(db.get("key1".getBytes()));
+
+            db.compact();
+
+            assertNotNull(db.get("key2".getBytes()));
+            assertNull(db.get("key1".getBytes()));
+        }
+    }
+
+    @Test
+    void compactRemovesOldVersions(@TempDir Path tempDir) throws IOException {
+        LsmConfig config = LsmConfig.builder()
+                .dataDir(tempDir)
+                .memtableSizeBytes(100)
+                .build();
+
+        try (LsmDb db = new LsmDbImpl(config)) {
+            db.put("key1".getBytes(), "value1".getBytes());
+            db.put("key1".getBytes(), "value2".getBytes());
+            db.put("key1".getBytes(), "value3".getBytes());
+        }
+
+        try (LsmDb db = new LsmDbImpl(config)) {
+            assertArrayEquals("value3".getBytes(), db.get("key1".getBytes()));
+
+            db.compact();
+
+            assertArrayEquals("value3".getBytes(), db.get("key1".getBytes()));
+        }
+    }
+
+    @Test
+    void compactMergesMultipleSstFiles(@TempDir Path tempDir) throws IOException {
+        LsmConfig config = LsmConfig.builder()
+                .dataDir(tempDir)
+                .memtableSizeBytes(50)
+                .build();
+
+        try (LsmDb db = new LsmDbImpl(config)) {
+            for (int i = 0; i < 10; i++) {
+                db.put(("key" + i).getBytes(), ("value" + i).getBytes());
+            }
+        }
+
+        try (LsmDb db = new LsmDbImpl(config)) {
+            for (int i = 0; i < 10; i++) {
+                assertArrayEquals(("value" + i).getBytes(), db.get(("key" + i).getBytes()));
+            }
+
+            db.compact();
+
+            for (int i = 0; i < 10; i++) {
+                assertArrayEquals(("value" + i).getBytes(), db.get(("key" + i).getBytes()));
+            }
+        }
+    }
+
+    @Test
+    void compactThrowsExceptionWhenClosed(@TempDir Path tempDir) throws IOException {
+        LsmConfig config = LsmConfig.builder().dataDir(tempDir).build();
+
+        LsmDb db = new LsmDbImpl(config);
+        db.close();
+
+        assertThrows(IllegalStateException.class, () -> db.compact());
+    }
+
+    @Test
+    void compactWithTombstoneAndOldVersion(@TempDir Path tempDir) throws IOException {
+        LsmConfig config = LsmConfig.builder()
+                .dataDir(tempDir)
+                .memtableSizeBytes(100)
+                .build();
+
+        try (LsmDb db = new LsmDbImpl(config)) {
+            db.put("key1".getBytes(), "value1".getBytes());
+            db.put("key1".getBytes(), "value2".getBytes());
+            db.delete("key1".getBytes());
+        }
+
+        try (LsmDb db = new LsmDbImpl(config)) {
+            assertNull(db.get("key1".getBytes()));
+
+            db.compact();
+
+            assertNull(db.get("key1".getBytes()));
+        }
+    }
+
+    @Test
+    void compactDataPersistsAfterCompact(@TempDir Path tempDir) throws IOException {
+        LsmConfig config = LsmConfig.builder()
+                .dataDir(tempDir)
+                .memtableSizeBytes(100)
+                .build();
+
+        try (LsmDb db = new LsmDbImpl(config)) {
+            db.put("key1".getBytes(), "value1".getBytes());
+            db.put("key2".getBytes(), "value2".getBytes());
+        }
+
+        try (LsmDb db = new LsmDbImpl(config)) {
+            db.compact();
+        }
+
+        try (LsmDb db = new LsmDbImpl(config)) {
+            assertArrayEquals("value1".getBytes(), db.get("key1".getBytes()));
+            assertArrayEquals("value2".getBytes(), db.get("key2".getBytes()));
+        }
+    }
+
+    @Test
+    void MultipleDataBlocksAllValuesExistsAfterCompact(@TempDir Path tempDir) throws IOException {
+        LsmConfig config = LsmConfig.builder()
+                .dataDir(tempDir)
+                .build();
+
+        try (LsmDb db = new LsmDbImpl(config)) {
+            for (int i = 0; i < 100000; i++) {
+                db.put(String.format("key%d", i).getBytes(), String.format("value%d", i).getBytes());
+            }
+            // detele some keys
+            for (int i = 1000; i < 100000; i += 1000) {
+                db.delete(String.format("key%d", i).getBytes());
+            }
+
+            db.compact();
+        }
+
+        try (LsmDb db = new LsmDbImpl(config)) {
+
+            for (int i = 0; i < 100000; i++) {
+                if (i != 0 && i % 1000 == 0) {
+                    assertNull(db.get(String.format("key%d", i).getBytes()));
+                } else {
+                    var value = db.get(String.format("key%d", i).getBytes());
+                    assertArrayEquals(value, String.format("value%d", i).getBytes());
+                }
+            }
+        }
+    }
 }

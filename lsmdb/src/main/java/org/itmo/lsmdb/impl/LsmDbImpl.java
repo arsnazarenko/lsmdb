@@ -2,12 +2,15 @@ package org.itmo.lsmdb.impl;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.Iterator;
 import java.util.List;
+import java.util.TreeMap;
 import org.itmo.lsmdb.LsmConfig;
 import org.itmo.lsmdb.LsmDb;
 import org.itmo.lsmdb.level.LevelManager;
 import org.itmo.lsmdb.memtable.MemTable;
 import org.itmo.lsmdb.memtable.MemTableIterator;
+import org.itmo.lsmdb.sstable.SsTableEntry;
 import org.itmo.lsmdb.sstable.SsTableReader;
 import org.itmo.lsmdb.sstable.SsTableWriter;
 import org.jspecify.annotations.Nullable;
@@ -39,7 +42,7 @@ public final class LsmDbImpl implements LsmDb {
             throw new IllegalArgumentException("key cannot be null or empty");
         }
         if (value == null || value.length == 0) {
-            throw new IllegalArgumentException("value cannot be null or empty. Use delete() to remove a key.");
+            throw new IllegalArgumentException("value cannot be null or empty");
         }
 
         internalPut(key, value);
@@ -99,6 +102,83 @@ public final class LsmDbImpl implements LsmDb {
         }
 
         return null;
+    }
+
+    @Override
+    public void compact() {
+        if (closed) {
+            throw new IllegalStateException("Database is closed");
+        }
+
+        synchronized (flushLock) {
+            try {
+                List<SsTableReader> allTables = levelManager.getAllSsTables();
+                if (allTables.isEmpty()) {
+                    return;
+                }
+
+                TreeMap<byte[], byte[]> mergedData = new TreeMap<>(
+                    (a, b) -> {
+                        int minLen = Math.min(a.length, b.length);
+                        for (int i = 0; i < minLen; i++) {
+                            int cmp = (a[i] & 0xFF) - (b[i] & 0xFF);
+                            if (cmp != 0) {
+                                return cmp;
+                            }
+                        }
+                        return a.length - b.length;
+                    }
+                );
+
+                for (SsTableReader reader : allTables) {
+                    try {
+                        Iterator<SsTableEntry> iterator = reader.iterator();
+                        while (iterator.hasNext()) {
+                            SsTableEntry entry = iterator.next();
+                            byte[] key = entry.key();
+                            byte[] value = entry.value();
+
+                            if (entry.isTombstone()) {
+                                mergedData.remove(key);
+                            } else {
+                                mergedData.put(key.clone(), value.clone());
+                            }
+                        }
+                    } catch (IOException e) {
+                        throw new RuntimeException("Failed to read SSTable during compaction", e);
+                    }
+                }
+
+                for (SsTableReader reader : allTables) {
+                    try {
+                        int level = levelManager.findLevel(reader);
+                        if (level >= 0) {
+                            levelManager.removeSsTable(level, reader);
+                        }
+                        java.nio.file.Files.delete(reader.getFilePath());
+                        reader.close();
+                    } catch (IOException e) {
+                        System.err.println("Failed to delete old SSTable: " + e.getMessage());
+                    }
+                }
+
+                if (!mergedData.isEmpty()) {
+                    Path sstPath = levelManager.createSsTablePath(0);
+
+                    try (SsTableWriter writer = SsTableWriter.create(sstPath, config)) {
+                        for (java.util.Map.Entry<byte[], byte[]> entry : mergedData.entrySet()) {
+                            writer.add(entry.getKey(), entry.getValue());
+                        }
+                    }
+
+                    SsTableReader newReader = SsTableReader.open(sstPath);
+                    levelManager.addSsTable(0, newReader);
+                }
+
+            } catch (IOException e) {
+                throw new RuntimeException("Compaction failed", e);
+            }
+        }
     }
 
     @Override

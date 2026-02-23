@@ -7,6 +7,9 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
 import org.jspecify.annotations.Nullable;
 
 public final class SsTableReader implements AutoCloseable {
@@ -16,6 +19,7 @@ public final class SsTableReader implements AutoCloseable {
     private final FileChannel channel;
     private final int indexOffset;
     private final int indexSize;
+    private final Path filePath;
 
     public static String bytesString(byte[] block) {
         var sb = new StringBuilder();
@@ -27,6 +31,7 @@ public final class SsTableReader implements AutoCloseable {
 
     private SsTableReader(Path path) throws IOException {
         this.channel = FileChannel.open(path, StandardOpenOption.READ);
+        this.filePath = path;
 
         long fileSize = channel.size();
         if (fileSize < 12) {
@@ -83,6 +88,38 @@ public final class SsTableReader implements AutoCloseable {
 
     public int getIndexSize() {
         return indexSize;
+    }
+
+    public Path getFilePath() {
+        return filePath;
+    }
+
+    public Iterator<SsTableEntry> iterator() throws IOException {
+        List<Iterator<SsTableEntry>> blockIterators = new ArrayList<>();
+
+        long fileSize = channel.size();
+        int dataSize = (int) (fileSize - 12 - indexSize);
+
+        if (dataSize > 0) {
+            byte[] indexBlockData = readBlock(indexOffset, indexSize);
+            BlockIterator indexIterator = new BlockIterator(indexBlockData);
+            indexIterator.seekToFirst();
+
+            while (indexIterator.valid()) {
+                int[] blockInfo = decodeIndexEntry(indexIterator.value());
+                int blockOffset = blockInfo[0];
+                int blockSize = blockInfo[1];
+
+                byte[] blockData = readBlock(blockOffset, blockSize);
+                BlockIterator dataIterator = new BlockIterator(blockData);
+                dataIterator.seekToFirst();
+
+                blockIterators.add(new BlockToEntryIterator(dataIterator));
+                indexIterator.next();
+            }
+        }
+
+        return new MergeIterator(blockIterators);
     }
 
     public byte @Nullable [] get(byte[] key) throws IOException {

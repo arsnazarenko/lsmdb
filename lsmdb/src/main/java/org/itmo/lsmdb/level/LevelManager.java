@@ -72,6 +72,47 @@ public final class LevelManager {
         return levels.get(level).size();
     }
 
+    public List<SsTableReader> getAllSsTables() {
+        List<SsTableReader> allTables = new ArrayList<>();
+        for (CopyOnWriteArrayList<SsTableReader> level : levels) {
+            allTables.addAll(level);
+        }
+        return allTables;
+    }
+
+    public void clearLevel(int level) {
+        if (level < 0 || level >= config.numLevels()) {
+            throw new IllegalArgumentException("Invalid level: " + level);
+        }
+        levels.get(level).clear();
+    }
+
+    public void clearAllLevels() {
+        for (CopyOnWriteArrayList<SsTableReader> level : levels) {
+            level.clear();
+        }
+    }
+
+    public void removeSsTable(int level, SsTableReader reader) {
+        if (level < 0 || level >= config.numLevels()) {
+            throw new IllegalArgumentException("Invalid level: " + level);
+        }
+        levels.get(level).remove(reader);
+    }
+
+    public int findLevel(SsTableReader reader) {
+        for (int i = 0; i < levels.size(); i++) {
+            if (levels.get(i).contains(reader)) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    public Path getSsTablePath(SsTableReader reader) {
+        return reader.getFilePath();
+    }
+
     public void close() throws IOException {
         IOException firstException = null;
 

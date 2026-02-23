@@ -6,22 +6,65 @@ package org.itmo.server;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Random;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 import org.itmo.lsmdb.LsmConfig;
-import org.itmo.lsmdb.sstable.*;
+import org.itmo.lsmdb.LsmDb;
+import org.itmo.lsmdb.impl.LsmDbImpl;
+import org.itmo.lsmdb.sstable.BlockBuilder;
+import org.itmo.lsmdb.sstable.BlockIterator;
+import org.itmo.lsmdb.sstable.SsTableReader;
+import org.itmo.lsmdb.sstable.SsTableWriter;
 
 public class Server {
 
     public static void main(String[] args) {
         try {
-            sstFilesUsage();
+            // sstFilesUsage();
+            lsmDbUsage();
         } catch (IOException e) {
             e.printStackTrace();
+        }
+    }
+
+    public static void lsmDbUsage() throws IOException {
+
+        var lsmDir = Paths.get("./lsmdb");
+        if (!Files.exists(lsmDir)) {
+            Files.createDirectory(lsmDir);
+
+        }
+        LsmConfig config = LsmConfig.builder()
+                .dataDir(lsmDir)
+                .build();
+
+        for (int runs = 1; runs >= 1; runs--) {
+            // try (LsmDb db = new LsmDbImpl(config)) {
+            // db.compact();
+            // for (int i = 0; i < 100000; i++) {
+            // db.put(String.format("%d_key%d", runs, i).getBytes(),
+            // String.format("%d_bob%d", runs, i).getBytes());
+            // }
+            // // detele one half of keys
+            // for (int i = 50000; i < 100000; i += i) {
+            // db.delete(String.format("%d_key%d", runs, i).getBytes());
+            // }
+            // }
+
+            try (LsmDb db = new LsmDbImpl(config)) {
+                db.compact();
+                for (int i = 0; i < 50000; i++) {
+                    var value = db.get(String.format("%d_key%d", runs, i).getBytes());
+                    assert Arrays.equals(value, String.format("%d_bob%d", runs, i).getBytes());
+                }
+            }
         }
     }
 

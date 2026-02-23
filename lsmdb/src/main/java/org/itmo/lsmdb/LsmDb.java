@@ -11,6 +11,8 @@ public interface LsmDb extends AutoCloseable {
 
     byte @Nullable [] get(byte[] key);
 
+    void compact();
+
     @Override
     void close() throws IOException;
 }
