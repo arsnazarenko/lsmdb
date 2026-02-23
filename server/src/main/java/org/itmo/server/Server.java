@@ -3,11 +3,72 @@
  */
 package org.itmo.server;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.time.Instant;
+import java.util.Comparator;
+import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.IntStream;
+
+import org.itmo.lsmdb.LsmConfig;
 import org.itmo.lsmdb.sstable.*;
 
 public class Server {
+
+    public static void main(String[] args) {
+        try {
+            sstFilesUsage();
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
+    }
+
+    private static void sstFilesUsage() throws IOException {
+
+        String sstFileName = Instant.now().toString() + ".sst";
+        Path tempDir = Path.of("./.sst_dir/");
+        Path sstFile = tempDir.resolve(sstFileName);
+
+        try {
+            Files.createDirectory(tempDir);
+            LsmConfig config = LsmConfig.builder().dataDir(tempDir).build();
+
+            List<String[]> entries = IntStream.range(0, 100000)
+                    .mapToObj(i -> new String[] { String.format("key%d", i), String.format("value%d", i) })
+                    .sorted((l, r) -> l[0].compareTo(r[0]))
+                    .collect(Collectors.toList());
+            try (SsTableWriter writer = SsTableWriter.create(sstFile, config)) {
+                entries.forEach(entry -> {
+                    try {
+                        writer.add(entry[0].getBytes(), entry[1].getBytes());
+                    } catch (IOException e) {
+                        e.printStackTrace();
+                    }
+                });
+            }
+
+            try (SsTableReader reader = SsTableReader.open(sstFile)) {
+                for (var e : entries) {
+                    byte[] value = reader.get(e[0].getBytes());
+                    assert value != null;
+                    assert e[1].getBytes().equals(value);
+                }
+            }
+        } finally {
+            var size = Files.size(sstFile);
+            System.out.println("sst file " + size + "b, in Mb: " + size / 1024 + ", in Gb: " + size / (1024 * 1024));
+
+            try (var files = Files.walk(tempDir).sorted(Comparator.reverseOrder())) {
+                var it = files.iterator();
+                while (it.hasNext()) {
+                    Files.delete(it.next());
+                }
+            }
+            Files.deleteIfExists(tempDir);
+        }
+    }
 
     public static String bytesString(byte[] block) {
         var sb = new StringBuilder();
@@ -20,7 +81,7 @@ public class Server {
     // 0x00 0x04 0x06 0x6B 0x65 0x79 0x30 0x76 0x61 0x6C 0x75 0x65 0x30 0x03 0x02
     // 0x07 0x32 0x30 0x76 0x61 0x6C 0x75 0x65 0x32 0x30 0x00 0x00 0x00 0x00
     // 0x00 0x00 0x00 0x01
-    public static void main(String[] args) {
+    public static void builderUsage() {
 
         BlockBuilder builder = new BlockBuilder(4);
 
@@ -49,6 +110,5 @@ public class Server {
             iter.next();
         });
         assert iter.next() == false;
-
     }
 }
