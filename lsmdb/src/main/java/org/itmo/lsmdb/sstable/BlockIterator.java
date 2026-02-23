@@ -2,7 +2,7 @@ package org.itmo.lsmdb.sstable;
 
 import java.nio.ByteBuffer;
 import java.util.Arrays;
-import org.itmo.lsmdb.util.VarintUtil;
+import org.itmo.lsmdb.util.Util;
 
 public final class BlockIterator {
 
@@ -90,7 +90,7 @@ public final class BlockIterator {
         if (numRestarts == 0) {
             current = 0;
             parseEntry();
-            while (valid && compareKeys(key, target) < 0) {
+            while (valid && Util.compareKeys(key, target) < 0) {
                 if (!nextInternal()) {
                     break;
                 }
@@ -106,7 +106,7 @@ public final class BlockIterator {
             int offset = restarts[mid];
             byte[] midKey = decodeKeyAt(offset);
 
-            if (compareKeys(midKey, target) < 0) {
+            if (Util.compareKeys(midKey, target) < 0) {
                 left = mid;
             } else {
                 right = mid - 1;
@@ -116,7 +116,7 @@ public final class BlockIterator {
         current = restarts[left];
         parseEntry();
 
-        while (valid && compareKeys(key, target) < 0) {
+        while (valid && Util.compareKeys(key, target) < 0) {
             nextInternal();
         }
     }
@@ -153,14 +153,14 @@ public final class BlockIterator {
     private boolean nextInternal() {
         int pos = current;
 
-        int shared = VarintUtil.decodeVarint32(data, pos);
-        pos += VarintUtil.varintLength(shared);
+        int shared = Util.decodeVarint32(data, pos);
+        pos += Util.varintLength(shared);
 
-        int nonShared = VarintUtil.decodeVarint32(data, pos);
-        pos += VarintUtil.varintLength(nonShared);
+        int nonShared = Util.decodeVarint32(data, pos);
+        pos += Util.varintLength(nonShared);
 
-        int valueLen = VarintUtil.decodeVarint32(data, pos);
-        pos += VarintUtil.varintLength(valueLen);
+        int valueLen = Util.decodeVarint32(data, pos);
+        pos += Util.varintLength(valueLen);
 
         current = pos + nonShared + valueLen;
 
@@ -181,14 +181,14 @@ public final class BlockIterator {
 
         int pos = current;
 
-        int shared = VarintUtil.decodeVarint32(data, pos);
-        pos += VarintUtil.varintLength(shared);
+        int shared = Util.decodeVarint32(data, pos);
+        pos += Util.varintLength(shared);
 
-        int nonShared = VarintUtil.decodeVarint32(data, pos);
-        pos += VarintUtil.varintLength(nonShared);
+        int nonShared = Util.decodeVarint32(data, pos);
+        pos += Util.varintLength(nonShared);
 
-        int valueLen = VarintUtil.decodeVarint32(data, pos);
-        pos += VarintUtil.varintLength(valueLen);
+        int valueLen = Util.decodeVarint32(data, pos);
+        pos += Util.varintLength(valueLen);
 
         int keyStart = pos;
         int valueStart = keyStart + nonShared;
@@ -215,35 +215,15 @@ public final class BlockIterator {
     private byte[] decodeKeyAt(int offset) {
         int pos = offset;
 
-        int shared = VarintUtil.decodeVarint32(data, pos);
-        pos += VarintUtil.varintLength(shared);
+        int shared = Util.decodeVarint32(data, pos);
+        pos += Util.varintLength(shared);
 
-        int nonShared = VarintUtil.decodeVarint32(data, pos);
-        pos += VarintUtil.varintLength(nonShared);
+        int nonShared = Util.decodeVarint32(data, pos);
+        pos += Util.varintLength(nonShared);
 
-        int valueLen = VarintUtil.decodeVarint32(data, pos);
+        int valueLen = Util.decodeVarint32(data, pos);
 
-        int keyStart = pos + VarintUtil.varintLength(valueLen);
+        int keyStart = pos + Util.varintLength(valueLen);
         return Arrays.copyOfRange(data, keyStart, keyStart + nonShared);
-    }
-
-    public static int compareKeys(byte[] a, byte[] b) {
-        int minLen = Math.min(a.length, b.length);
-        for (int i = 0; i < minLen; i++) {
-            int cmp = (a[i] & 0xFF) - (b[i] & 0xFF);
-            if (cmp != 0) {
-                return cmp;
-            }
-        }
-        return a.length - b.length;
-    }
-
-    // for debug only
-    @Override
-    public String toString() {
-        return "BlockIterator [data=" + Arrays.toString(data) + ", dataEnd=" + dataEnd + ", restarts="
-                + Arrays.toString(restarts) + ", numRestarts=" + numRestarts + ", current=" + current + ", key="
-                + Arrays.toString(key) + ", value=" + Arrays.toString(value) + ", valid=" + valid + ", next()=" + next()
-                + "]";
     }
 }

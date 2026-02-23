@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.NoSuchElementException;
+import org.itmo.lsmdb.util.Util;
 
 public final class MergeIterator implements Iterator<SsTableEntry> {
 
@@ -41,7 +42,7 @@ public final class MergeIterator implements Iterator<SsTableEntry> {
             Iterator<SsTableEntry> it = iterators.get(i);
             if (it.hasNext()) {
                 SsTableEntry entry = it.next();
-                if (current == null || BlockIterator.compareKeys(entry.key(), current.key()) < 0) {
+                if (current == null || Util.compareKeys(entry.key(), current.key()) < 0) {
                     current = entry;
                     currentIndex = i;
                 }

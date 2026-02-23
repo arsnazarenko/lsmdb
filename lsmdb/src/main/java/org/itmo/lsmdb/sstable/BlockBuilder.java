@@ -5,7 +5,8 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
-import org.itmo.lsmdb.util.VarintUtil;
+import java.util.Objects;
+import org.itmo.lsmdb.util.Util;
 import org.jspecify.annotations.Nullable;
 
 public final class BlockBuilder {
@@ -29,16 +30,16 @@ public final class BlockBuilder {
         this.finished = false;
     }
 
-    public void add(byte[] key, byte[] value) {
+    private void ensureNotFinished() {
         if (finished) {
             throw new IllegalStateException("BlockBuilder already finished");
         }
-        if (key == null) {
-            throw new IllegalArgumentException("key cannot be null");
-        }
-        if (value == null) {
-            throw new IllegalArgumentException("value cannot be null");
-        }
+    }
+
+    public void add(byte[] key, byte[] value) {
+        ensureNotFinished();
+        Objects.requireNonNull(key, "key cannot be null");
+        Objects.requireNonNull(value, "value cannot be null");
 
         int shared;
         if (counter == 0 || counter >= restartInterval) {
@@ -68,9 +69,7 @@ public final class BlockBuilder {
     }
 
     public byte[] finish() {
-        if (finished) {
-            throw new IllegalStateException("BlockBuilder already finished");
-        }
+        ensureNotFinished();
         finished = true;
 
         try {
@@ -105,7 +104,7 @@ public final class BlockBuilder {
 
     private void writeVarint(int value) throws IOException {
         byte[] temp = new byte[5];
-        int written = VarintUtil.encodeVarint32(value, temp, 0);
+        int written = Util.encodeVarint32(value, temp, 0);
         buffer.write(temp, 0, written);
     }
 

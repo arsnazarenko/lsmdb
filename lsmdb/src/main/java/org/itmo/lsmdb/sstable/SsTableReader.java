@@ -10,24 +10,18 @@ import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Objects;
+import org.itmo.lsmdb.util.Util;
 import org.jspecify.annotations.Nullable;
 
 public final class SsTableReader implements AutoCloseable {
 
-    private static final byte[] MAGIC = "LsMT".getBytes(StandardCharsets.UTF_8);
+    private static final byte[] MAGIC = "lsmd".getBytes(StandardCharsets.UTF_8);
 
     private final FileChannel channel;
     private final int indexOffset;
     private final int indexSize;
     private final Path filePath;
-
-    public static String bytesString(byte[] block) {
-        var sb = new StringBuilder();
-        for (var b : block) {
-            sb.append(String.format("0x%02X ", b));
-        }
-        return sb.toString();
-    }
 
     private SsTableReader(Path path) throws IOException {
         this.channel = FileChannel.open(path, StandardOpenOption.READ);
@@ -35,7 +29,7 @@ public final class SsTableReader implements AutoCloseable {
 
         long fileSize = channel.size();
         if (fileSize < 12) {
-            throw new IOException("Invalid SSTable file: too small (minimum 12 bytes)");
+            throw new IOException("Invalid SSTable file: minimum 12 bytes");
         }
 
         byte[] footer = new byte[12];
@@ -68,9 +62,8 @@ public final class SsTableReader implements AutoCloseable {
     }
 
     public static SsTableReader open(Path path) throws IOException {
-        if (path == null) {
-            throw new IllegalArgumentException("path cannot be null");
-        }
+        Objects.requireNonNull(path, "path cannot be null");
+
         if (!Files.exists(path)) {
             throw new IOException("File does not exist: " + path);
         }
@@ -123,9 +116,7 @@ public final class SsTableReader implements AutoCloseable {
     }
 
     public byte @Nullable [] get(byte[] key) throws IOException {
-        if (key == null) {
-            throw new IllegalArgumentException("key cannot be null");
-        }
+        Objects.requireNonNull(key, "key cannot be null");
 
         byte[] indexBlockData = readBlock(indexOffset, indexSize);
         BlockIterator indexIterator = new BlockIterator(indexBlockData);
@@ -135,7 +126,7 @@ public final class SsTableReader implements AutoCloseable {
 
         while (indexIterator.valid()) {
             byte[] firstKey = indexIterator.key();
-            if (BlockIterator.compareKeys(firstKey, key) <= 0) {
+            if (Util.compareKeys(firstKey, key) <= 0) {
                 targetBlockInfo = decodeIndexEntry(indexIterator.value());
             } else {
                 break;
@@ -158,7 +149,7 @@ public final class SsTableReader implements AutoCloseable {
             return null;
         }
 
-        if (BlockIterator.compareKeys(dataIterator.key(), key) == 0) {
+        if (Util.compareKeys(dataIterator.key(), key) == 0) {
             return dataIterator.value();
         }
 
@@ -182,8 +173,7 @@ public final class SsTableReader implements AutoCloseable {
 
     private int[] decodeIndexEntry(byte[] value) {
         if (value == null || value.length != 8) {
-            throw new IllegalArgumentException("Invalid index entry: expected 8 bytes, got " +
-                    (value == null ? "null" : value.length));
+            throw new IllegalArgumentException("Invalid index entry: expected 8 bytes");
         }
 
         ByteBuffer bb = ByteBuffer.wrap(value);

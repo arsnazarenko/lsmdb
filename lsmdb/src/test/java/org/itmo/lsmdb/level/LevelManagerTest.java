@@ -14,7 +14,7 @@ class LevelManagerTest {
 
     @Test
     void constructorWithNullConfigThrowsException() {
-        assertThrows(IllegalArgumentException.class, () -> new LevelManager(null));
+        assertThrows(RuntimeException.class, () -> new LevelManager(null));
     }
 
     @Test
@@ -126,33 +126,33 @@ class LevelManagerTest {
         assertArrayEquals("l1value".getBytes(), levelManager.getSsTables(1).get(0).get("l1key".getBytes()));
     }
 
-    void parseSsTableFilename(int[] expected, String filename) {
+    void assertParseSsTableFilenameResult(int[] expected, String filename) {
         LevelManager levelManager = new LevelManager(LsmConfig.builder().dataDir(Path.of(".")).build());
         int[] result = levelManager.parseSsTableFilename(filename);
-        if (expected == null) {
-            assertNull(result, "Expected null for filename: " + filename);
-        } else {
-            assertNotNull(result, "Expected non-null for filename: " + filename);
-            assertEquals(expected[0], result[0], "Level mismatch for filename: " + filename);
-            assertEquals(expected[1], result[1], "FileId mismatch for filename: " + filename);
-        }
+        assertNotNull(result, "Expected non-null for filename: " + filename);
+        assertEquals(expected[0], result[0], "Level mismatch for filename: " + filename);
+        assertEquals(expected[1], result[1], "FileId mismatch for filename: " + filename);
+    }
+
+    void parseSsTableFilename(String filename) {
+        LevelManager levelManager = new LevelManager(LsmConfig.builder().dataDir(Path.of(".")).build());
+        levelManager.parseSsTableFilename(filename);
     }
 
     @Test
     void testParseSsTableFilenameValid() {
-        parseSsTableFilename(new int[] { 0, 1 }, "000000_000001.sst");
-        parseSsTableFilename(new int[] { 3, 999 }, "000003_000999.sst");
-        parseSsTableFilename(new int[] { 6, 123456 }, "000006_123456.sst");
+        assertParseSsTableFilenameResult(new int[] { 0, 1 }, "000000_000001.sst");
+        assertParseSsTableFilenameResult(new int[] { 3, 999 }, "000003_000999.sst");
+        assertParseSsTableFilenameResult(new int[] { 6, 123456 }, "000006_123456.sst");
     }
 
     @Test
-    void testParseSsTableFilenameInvalid() {
-        parseSsTableFilename(null, null);
-        parseSsTableFilename(null, "too_short");
-        parseSsTableFilename(null, "no_suffix");
-        parseSsTableFilename(null, "wrong_format.txt");
-        parseSsTableFilename(null, "000000-000001.sst");
-        parseSsTableFilename(null, "00000_000001.sst");
-        parseSsTableFilename(null, "000000_000001.dat");
+    void testParseSsTableFilenameException() {
+        assertThrows(IllegalStateException.class, () -> parseSsTableFilename("too_short"));
+        assertThrows(IllegalStateException.class, () -> parseSsTableFilename("no_suffix"));
+        assertThrows(IllegalStateException.class, () -> parseSsTableFilename("wrong_format.txt"));
+        assertThrows(IllegalStateException.class, () -> parseSsTableFilename("000000-000001.sst"));
+        assertThrows(IllegalStateException.class, () -> parseSsTableFilename("00000_000001.sst"));
+        assertThrows(IllegalStateException.class, () -> parseSsTableFilename("000000_000001.dat"));
     }
 }

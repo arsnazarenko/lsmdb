@@ -16,14 +16,14 @@ class SsTableWriterTest {
     void createWriterWithNullPathThrowsException(@TempDir Path tempDir) throws IOException {
         LsmConfig config = LsmConfig.builder().dataDir(tempDir).build();
 
-        assertThrows(IllegalArgumentException.class, () -> SsTableWriter.create(null, config));
+        assertThrows(NullPointerException.class, () -> SsTableWriter.create(null, config));
     }
 
     @Test
     void createWriterWithNullConfigThrowsException(@TempDir Path tempDir) throws IOException {
         Path path = tempDir.resolve("test.sst");
 
-        assertThrows(IllegalArgumentException.class, () -> SsTableWriter.create(path, null));
+        assertThrows(NullPointerException.class, () -> SsTableWriter.create(path, null));
     }
 
     @Test
@@ -61,7 +61,7 @@ class SsTableWriterTest {
         LsmConfig config = LsmConfig.builder().dataDir(tempDir).build();
 
         try (SsTableWriter writer = SsTableWriter.create(path, config)) {
-            assertThrows(IllegalArgumentException.class, () -> writer.add(null, "value".getBytes()));
+            assertThrows(NullPointerException.class, () -> writer.add(null, "value".getBytes()));
         }
     }
 
@@ -71,7 +71,7 @@ class SsTableWriterTest {
         LsmConfig config = LsmConfig.builder().dataDir(tempDir).build();
 
         try (SsTableWriter writer = SsTableWriter.create(path, config)) {
-            assertThrows(IllegalArgumentException.class, () -> writer.add("key".getBytes(), null));
+            assertThrows(NullPointerException.class, () -> writer.add("key".getBytes(), null));
         }
     }
 
@@ -111,7 +111,7 @@ class SsTableWriterTest {
 
         byte[] magic = new byte[4];
         System.arraycopy(fileContent, fileContent.length - 4, magic, 0, 4);
-        assertEquals("LsMT", new String(magic));
+        assertEquals("lsmd", new String(magic));
     }
 
     @Test
@@ -211,7 +211,7 @@ class SsTableWriterTest {
 
         byte[] magic = new byte[4];
         System.arraycopy(fileContent, fileContent.length - 4, magic, 0, 4);
-        assertEquals("LsMT", new String(magic));
+        assertEquals("lsmd", new String(magic));
     }
 
     @Test
@@ -234,6 +234,6 @@ class SsTableWriterTest {
 
         assertTrue(indexOffset >= 0);
         assertTrue(indexSize > 0);
-        assertEquals("LsMT", new String(magic));
+        assertEquals("lsmd", new String(magic));
     }
 }

@@ -1,9 +1,11 @@
 package org.itmo.lsmdb.impl;
 
 import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Objects;
 import java.util.TreeMap;
 import org.itmo.lsmdb.LsmConfig;
 import org.itmo.lsmdb.LsmDb;
@@ -13,6 +15,7 @@ import org.itmo.lsmdb.memtable.MemTableIterator;
 import org.itmo.lsmdb.sstable.SsTableEntry;
 import org.itmo.lsmdb.sstable.SsTableReader;
 import org.itmo.lsmdb.sstable.SsTableWriter;
+import org.itmo.lsmdb.util.Util;
 import org.jspecify.annotations.Nullable;
 
 public final class LsmDbImpl implements LsmDb {
@@ -25,38 +28,29 @@ public final class LsmDbImpl implements LsmDb {
     private volatile boolean closed = false;
 
     public LsmDbImpl(LsmConfig config) {
-        if (config == null) {
-            throw new IllegalArgumentException("config cannot be null");
-        }
-        this.config = config;
+        this.config = Objects.requireNonNull(config, "config cannot be null");
         this.levelManager = new LevelManager(config);
         this.memTable = new MemTable();
     }
 
-    @Override
-    public void put(byte[] key, byte[] value) {
+    private void ensureNotClosed() {
         if (closed) {
             throw new IllegalStateException("Database is closed");
         }
-        if (key == null || key.length == 0) {
-            throw new IllegalArgumentException("key cannot be null or empty");
-        }
-        if (value == null || value.length == 0) {
-            throw new IllegalArgumentException("value cannot be null or empty");
-        }
+    }
 
+    @Override
+    public void put(byte[] key, byte[] value) {
+        ensureNotClosed();
+        Objects.requireNonNull(key, "key cannot be null");
+        if (key.length == 0) {
+            throw new IllegalArgumentException("key cannot be empty");
+        }
         internalPut(key, value);
     }
 
     @Override
     public void delete(byte[] key) {
-        if (closed) {
-            throw new IllegalStateException("Database is closed");
-        }
-        if (key == null || key.length == 0) {
-            throw new IllegalArgumentException("key cannot be null or empty");
-        }
-
         internalPut(key, new byte[0]);
     }
 
@@ -70,11 +64,10 @@ public final class LsmDbImpl implements LsmDb {
 
     @Override
     public byte @Nullable [] get(byte[] key) {
-        if (closed) {
-            throw new IllegalStateException("Database is closed");
-        }
-        if (key == null || key.length == 0) {
-            throw new IllegalArgumentException("key cannot be null or empty");
+        ensureNotClosed();
+        Objects.requireNonNull(key);
+        if (key.length == 0) {
+            throw new IllegalArgumentException("key cannot be empty");
         }
 
         byte[] value = memTable.get(key);
@@ -106,10 +99,7 @@ public final class LsmDbImpl implements LsmDb {
 
     @Override
     public void compact() {
-        if (closed) {
-            throw new IllegalStateException("Database is closed");
-        }
-
+        ensureNotClosed();
         synchronized (flushLock) {
             try {
                 List<SsTableReader> allTables = levelManager.getAllSsTables();
@@ -117,18 +107,7 @@ public final class LsmDbImpl implements LsmDb {
                     return;
                 }
 
-                TreeMap<byte[], byte[]> mergedData = new TreeMap<>(
-                    (a, b) -> {
-                        int minLen = Math.min(a.length, b.length);
-                        for (int i = 0; i < minLen; i++) {
-                            int cmp = (a[i] & 0xFF) - (b[i] & 0xFF);
-                            if (cmp != 0) {
-                                return cmp;
-                            }
-                        }
-                        return a.length - b.length;
-                    }
-                );
+                TreeMap<byte[], byte[]> mergedData = new TreeMap<>(Util::compareKeys);
 
                 for (SsTableReader reader : allTables) {
                     try {
@@ -155,10 +134,10 @@ public final class LsmDbImpl implements LsmDb {
                         if (level >= 0) {
                             levelManager.removeSsTable(level, reader);
                         }
-                        java.nio.file.Files.delete(reader.getFilePath());
+                        Files.delete(reader.getFilePath());
                         reader.close();
                     } catch (IOException e) {
-                        System.err.println("Failed to delete old SSTable: " + e.getMessage());
+                        throw new RuntimeException("Failed to delete SSTable during compaction", e);
                     }
                 }
 
@@ -188,10 +167,6 @@ public final class LsmDbImpl implements LsmDb {
         }
 
         synchronized (flushLock) {
-            if (closed) {
-                return;
-            }
-
             if (memTable.size() > 0) {
                 flushMemTable(memTable);
             }
@@ -203,9 +178,9 @@ public final class LsmDbImpl implements LsmDb {
 
     private void triggerFlush() {
         synchronized (flushLock) {
-            if (memTable.sizeBytes() < config.memtableSizeBytes()) {
-                return;
-            }
+            // if (memTable.sizeBytes() < config.memtableSizeBytes()) {
+            // return;
+            // }
 
             MemTable oldMemTable = memTable;
             memTable = new MemTable();

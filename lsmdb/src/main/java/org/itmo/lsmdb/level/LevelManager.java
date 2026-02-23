@@ -6,12 +6,12 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
 import org.itmo.lsmdb.LsmConfig;
 import org.itmo.lsmdb.sstable.SsTableReader;
-import org.jspecify.annotations.Nullable;
 
 public final class LevelManager {
 
@@ -20,9 +20,7 @@ public final class LevelManager {
     private final List<CopyOnWriteArrayList<SsTableReader>> levels;
 
     public LevelManager(LsmConfig config) {
-        if (config == null) {
-            throw new IllegalArgumentException("config cannot be null");
-        }
+        Objects.requireNonNull(config, "config cannot be null");
         this.config = config;
         this.fileIdGenerator = new AtomicInteger(0);
         this.levels = new ArrayList<>();
@@ -31,44 +29,39 @@ public final class LevelManager {
             levels.add(new CopyOnWriteArrayList<>());
         }
 
-        ensureDataDirExists();
-        loadExistingSSTables();
+        try {
+            ensureDataDirExists();
+            loadExistingSSTables();
+        } catch (IOException e) {
+            throw new RuntimeException("Error while open db directory", e);
+        }
     }
 
-    public Path createSsTablePath(int level) {
+    private void validateLevel(int level) {
         if (level < 0 || level >= config.numLevels()) {
             throw new IllegalArgumentException("Invalid level: " + level);
         }
+    }
 
+    public Path createSsTablePath(int level) {
+        validateLevel(level);
         int fileId = fileIdGenerator.incrementAndGet();
         String filename = String.format("%06d_%06d.sst", level, fileId);
         return config.dataDir().resolve(filename);
     }
 
     public void addSsTable(int level, SsTableReader reader) {
-        if (level < 0 || level >= config.numLevels()) {
-            throw new IllegalArgumentException("Invalid level: " + level);
-        }
-        if (reader == null) {
-            throw new IllegalArgumentException("reader cannot be null");
-        }
-
+        validateLevel(level);
         levels.get(level).add(reader);
     }
 
     public List<SsTableReader> getSsTables(int level) {
-        if (level < 0 || level >= config.numLevels()) {
-            throw new IllegalArgumentException("Invalid level: " + level);
-        }
-
+        validateLevel(level);
         return Collections.unmodifiableList(levels.get(level));
     }
 
     public int getLevelSize(int level) {
-        if (level < 0 || level >= config.numLevels()) {
-            throw new IllegalArgumentException("Invalid level: " + level);
-        }
-
+        validateLevel(level);
         return levels.get(level).size();
     }
 
@@ -81,9 +74,7 @@ public final class LevelManager {
     }
 
     public void clearLevel(int level) {
-        if (level < 0 || level >= config.numLevels()) {
-            throw new IllegalArgumentException("Invalid level: " + level);
-        }
+        validateLevel(level);
         levels.get(level).clear();
     }
 
@@ -94,9 +85,7 @@ public final class LevelManager {
     }
 
     public void removeSsTable(int level, SsTableReader reader) {
-        if (level < 0 || level >= config.numLevels()) {
-            throw new IllegalArgumentException("Invalid level: " + level);
-        }
+        validateLevel(level);
         levels.get(level).remove(reader);
     }
 
@@ -114,53 +103,49 @@ public final class LevelManager {
     }
 
     public void close() throws IOException {
-        IOException firstException = null;
+        IOException closeException = null;
 
         for (List<SsTableReader> levelReaders : levels) {
             for (SsTableReader reader : levelReaders) {
                 try {
                     reader.close();
                 } catch (IOException e) {
-                    if (firstException == null) {
-                        firstException = e;
+                    if (closeException == null) {
+                        closeException = e;
                     }
                 }
             }
         }
 
-        if (firstException != null) {
-            throw firstException;
+        if (closeException != null) {
+            throw closeException;
         }
     }
 
-    private void ensureDataDirExists() {
-        try {
-            Files.createDirectories(config.dataDir());
-        } catch (IOException e) {
-            throw new RuntimeException("Failed to create data directory: " + config.dataDir(), e);
-        }
+    private void ensureDataDirExists() throws IOException {
+        Files.createDirectories(config.dataDir());
     }
 
-    int @Nullable [] parseSsTableFilename(String filename) {
-        if (filename == null || filename.length() < 15) {
-            return null;
+    int[] parseSsTableFilename(String filename) {
+        if (filename.length() < 15) {
+            throw new IllegalStateException("invalid sst filename len");
         }
 
         if (!filename.endsWith(".sst")) {
-            return null;
+            throw new IllegalStateException("invalid sst file filename");
         }
 
         String baseName = filename.substring(0, filename.length() - 4);
         int underscoreIndex = baseName.lastIndexOf('_');
         if (underscoreIndex == -1 || underscoreIndex != 6) {
-            return null;
+            throw new IllegalStateException("invalid sst file filename");
         }
 
         String levelStr = baseName.substring(0, 6);
         String idStr = baseName.substring(7);
 
         if (levelStr.length() != 6 || idStr.length() != 6) {
-            return null;
+            throw new IllegalStateException("invalid sst file filename");
         }
 
         try {
@@ -168,52 +153,41 @@ public final class LevelManager {
             int fileId = Integer.parseInt(idStr);
             return new int[] { level, fileId };
         } catch (NumberFormatException e) {
-            return null;
+            throw new IllegalStateException("Parse sst file level and fileId error", e);
         }
     }
 
-    private void loadExistingSSTables() {
-        try {
-            if (!Files.exists(config.dataDir())) {
-                return;
-            }
+    private void loadExistingSSTables() throws IOException {
+        if (!Files.exists(config.dataDir())) {
+            return;
+        }
 
-            try (Stream<Path> paths = Files.list(config.dataDir())) {
-                List<Path> sstFiles = new ArrayList<>();
+        try (Stream<Path> paths = Files.list(config.dataDir())) {
+            List<Path> sstFiles = new ArrayList<>();
 
-                paths.filter(p -> p.toString().endsWith(".sst"))
-                      .sorted()
-                      .forEach(sstFiles::add);
+            paths.filter(p -> p.toString().endsWith(".sst"))
+                    .sorted()
+                    .forEach(sstFiles::add);
 
-                int maxFileId = 0;
+            int maxFileId = 0;
 
-                for (Path file : sstFiles) {
-                    String filename = file.getFileName().toString();
-                    int[] parsed = parseSsTableFilename(filename);
+            for (Path file : sstFiles) {
+                String filename = file.getFileName().toString();
+                int[] parsed = parseSsTableFilename(filename);
 
-                    if (parsed != null) {
-                        int level = parsed[0];
-                        int fileId = parsed[1];
+                int level = parsed[0];
+                int fileId = parsed[1];
 
-                        if (level >= 0 && level < config.numLevels()) {
-                            try {
-                                SsTableReader reader = SsTableReader.open(file);
-                                levels.get(level).add(reader);
+                if (level >= 0 && level < config.numLevels()) {
+                    SsTableReader reader = SsTableReader.open(file);
+                    levels.get(level).add(reader);
 
-                                if (fileId > maxFileId) {
-                                    maxFileId = fileId;
-                                }
-                            } catch (IOException e) {
-                                System.err.println("Failed to load SSTable: " + file + " - " + e.getMessage());
-                            }
-                        }
+                    if (fileId > maxFileId) {
+                        maxFileId = fileId;
                     }
                 }
-
-                fileIdGenerator.set(maxFileId);
             }
-        } catch (IOException e) {
-            System.err.println("Failed to list SSTable directory: " + e.getMessage());
+            fileIdGenerator.set(maxFileId);
         }
     }
 }

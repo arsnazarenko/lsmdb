@@ -13,7 +13,7 @@ class SsTableReaderTest {
 
     @Test
     void openWithNullPathThrowsException() {
-        assertThrows(IllegalArgumentException.class, () -> SsTableReader.open(null));
+        assertThrows(NullPointerException.class, () -> SsTableReader.open(null));
     }
 
     @Test
@@ -70,7 +70,7 @@ class SsTableReaderTest {
         }
 
         try (SsTableReader reader = SsTableReader.open(sstFile)) {
-            assertThrows(IllegalArgumentException.class, () -> reader.get(null));
+            assertThrows(NullPointerException.class, () -> reader.get(null));
         }
     }
 

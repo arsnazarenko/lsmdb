@@ -3,15 +3,18 @@ package org.itmo.lsmdb.sstable;
 import java.io.DataOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Objects;
 import org.itmo.lsmdb.LsmConfig;
+import org.itmo.lsmdb.util.Util;
 import org.jspecify.annotations.Nullable;
 
 public final class SsTableWriter implements AutoCloseable {
 
-    private static final byte[] MAGIC = "LsMT".getBytes(StandardCharsets.UTF_8);
+    private static final byte[] MAGIC = "lsmd".getBytes(StandardCharsets.UTF_8);
 
     private final DataOutputStream output;
     private final int blockSizeBytes;
@@ -31,25 +34,18 @@ public final class SsTableWriter implements AutoCloseable {
     }
 
     public static SsTableWriter create(Path path, LsmConfig config) throws IOException {
-        if (path == null) {
-            throw new IllegalArgumentException("path cannot be null");
-        }
-        if (config == null) {
-            throw new IllegalArgumentException("config cannot be null");
-        }
+        Objects.requireNonNull(path, "path cannot be null");
+        Objects.requireNonNull(config, "config cannot be null");
 
         OutputStream output = Files.newOutputStream(path);
         return new SsTableWriter(output, config.blockSizeBytes(), config.blockRestartInterval());
     }
 
     public void add(byte[] key, byte[] value) throws IOException {
-        if (key == null) {
-            throw new IllegalArgumentException("key cannot be null");
-        }
-        if (value == null) {
-            throw new IllegalArgumentException("value cannot be null");
-        }
-        if (lastKey != null && BlockIterator.compareKeys(lastKey, key) >= 0) {
+        Objects.requireNonNull(key, "key cannot be null");
+        Objects.requireNonNull(value, "value cannot be null");
+
+        if (lastKey != null && Util.compareKeys(lastKey, key) >= 0) {
             throw new IllegalArgumentException("keys must be added in sorted order");
         }
 
@@ -111,15 +107,6 @@ public final class SsTableWriter implements AutoCloseable {
     }
 
     private byte[] encodeIndexEntry(int offset, int size) {
-        byte[] entry = new byte[8];
-        entry[0] = (byte) (offset >> 24);
-        entry[1] = (byte) (offset >> 16);
-        entry[2] = (byte) (offset >> 8);
-        entry[3] = (byte) offset;
-        entry[4] = (byte) (size >> 24);
-        entry[5] = (byte) (size >> 16);
-        entry[6] = (byte) (size >> 8);
-        entry[7] = (byte) size;
-        return entry;
+        return ByteBuffer.allocate(8).putInt(offset).putInt(size).array();
     }
 }

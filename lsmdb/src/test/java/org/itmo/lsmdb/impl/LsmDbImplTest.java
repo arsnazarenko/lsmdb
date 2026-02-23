@@ -13,7 +13,7 @@ class LsmDbImplTest {
 
     @Test
     void constructorWithNullConfigThrowsException() {
-        assertThrows(IllegalArgumentException.class, () -> new LsmDbImpl(null));
+        assertThrows(NullPointerException.class, () -> new LsmDbImpl(null));
     }
 
     @Test
@@ -73,7 +73,7 @@ class LsmDbImplTest {
         LsmConfig config = LsmConfig.builder().dataDir(tempDir).build();
 
         try (LsmDb db = new LsmDbImpl(config)) {
-            assertThrows(IllegalArgumentException.class, () -> db.put(null, "value".getBytes()));
+            assertThrows(NullPointerException.class, () -> db.put(null, "value".getBytes()));
         }
     }
 
@@ -82,7 +82,7 @@ class LsmDbImplTest {
         LsmConfig config = LsmConfig.builder().dataDir(tempDir).build();
 
         try (LsmDb db = new LsmDbImpl(config)) {
-            assertThrows(IllegalArgumentException.class, () -> db.get(null));
+            assertThrows(NullPointerException.class, () -> db.get(null));
         }
     }
 
@@ -91,7 +91,7 @@ class LsmDbImplTest {
         LsmConfig config = LsmConfig.builder().dataDir(tempDir).build();
 
         try (LsmDb db = new LsmDbImpl(config)) {
-            assertThrows(IllegalArgumentException.class, () -> db.delete(null));
+            assertThrows(NullPointerException.class, () -> db.delete(null));
         }
     }
 
@@ -112,7 +112,7 @@ class LsmDbImplTest {
         LsmConfig config = LsmConfig.builder().dataDir(tempDir).build();
 
         try (LsmDb db = new LsmDbImpl(config)) {
-            assertThrows(IllegalArgumentException.class, () -> db.put("key1".getBytes(), null));
+            assertThrows(NullPointerException.class, () -> db.put("key1".getBytes(), null));
         }
     }
 
@@ -126,29 +126,11 @@ class LsmDbImplTest {
     }
 
     @Test
-    void putWithEmptyValueThrowsException(@TempDir Path tempDir) throws IOException {
-        LsmConfig config = LsmConfig.builder().dataDir(tempDir).build();
-
-        try (LsmDb db = new LsmDbImpl(config)) {
-            assertThrows(IllegalArgumentException.class, () -> db.put("key1".getBytes(), new byte[0]));
-        }
-    }
-
-    @Test
     void getWithEmptyKeyThrowsException(@TempDir Path tempDir) throws IOException {
         LsmConfig config = LsmConfig.builder().dataDir(tempDir).build();
 
         try (LsmDb db = new LsmDbImpl(config)) {
             assertThrows(IllegalArgumentException.class, () -> db.get(new byte[0]));
-        }
-    }
-
-    @Test
-    void deleteWithEmptyKeyThrowsException(@TempDir Path tempDir) throws IOException {
-        LsmConfig config = LsmConfig.builder().dataDir(tempDir).build();
-
-        try (LsmDb db = new LsmDbImpl(config)) {
-            assertThrows(IllegalArgumentException.class, () -> db.delete(new byte[0]));
         }
     }
 

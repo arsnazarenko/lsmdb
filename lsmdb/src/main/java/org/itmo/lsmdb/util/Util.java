@@ -1,9 +1,8 @@
 package org.itmo.lsmdb.util;
 
-
-public final class VarintUtil {
-
-    private VarintUtil() {}
+public final class Util {
+    private Util() {
+    }
 
     public static int encodeVarint32(int value, byte[] output, int offset) {
         int written = 0;
@@ -22,11 +21,16 @@ public final class VarintUtil {
     }
 
     public static int varintLength(int value) {
-        if ((value & (0xFFFFFFFF << 7)) == 0) return 1;
-        if ((value & (0xFFFFFFFF << 14)) == 0) return 2;
-        if ((value & (0xFFFFFFFF << 21)) == 0) return 3;
-        if ((value & (0xFFFFFFFF << 28)) == 0) return 4;
+        if (value >>> 7 == 0)
+            return 1;
+        if (value >>> 14 == 0)
+            return 2;
+        if (value >>> 21 == 0)
+            return 3;
+        if (value >>> 28 == 0)
+            return 4;
         return 5;
+
     }
 
     public static int decodeVarint32(byte[] input, int offset) {
@@ -64,6 +68,17 @@ public final class VarintUtil {
         }
 
         return new int[] { result, idx - offset };
+    }
+
+    public static int compareKeys(byte[] a, byte[] b) {
+        int minLen = Math.min(a.length, b.length);
+        for (int i = 0; i < minLen; i++) {
+            int cmp = (a[i] & 0xFF) - (b[i] & 0xFF);
+            if (cmp != 0) {
+                return cmp;
+            }
+        }
+        return a.length - b.length;
     }
 
 }

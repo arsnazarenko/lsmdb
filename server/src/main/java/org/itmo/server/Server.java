@@ -5,29 +5,16 @@ package org.itmo.server;
 
 import java.io.IOException;
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.time.Instant;
 import java.util.Arrays;
-import java.util.Comparator;
-import java.util.List;
-import java.util.Random;
-import java.util.stream.Collectors;
-import java.util.stream.IntStream;
-
 import org.itmo.lsmdb.LsmConfig;
 import org.itmo.lsmdb.LsmDb;
 import org.itmo.lsmdb.impl.LsmDbImpl;
-import org.itmo.lsmdb.sstable.BlockBuilder;
-import org.itmo.lsmdb.sstable.BlockIterator;
-import org.itmo.lsmdb.sstable.SsTableReader;
-import org.itmo.lsmdb.sstable.SsTableWriter;
 
 public class Server {
 
     public static void main(String[] args) {
         try {
-            // sstFilesUsage();
             lsmDbUsage();
         } catch (IOException e) {
             e.printStackTrace();
@@ -36,7 +23,7 @@ public class Server {
 
     public static void lsmDbUsage() throws IOException {
 
-        var lsmDir = Paths.get("./lsmdb");
+        var lsmDir = Paths.get("/tmp/lsmdb");
         if (!Files.exists(lsmDir)) {
             Files.createDirectory(lsmDir);
 
@@ -45,114 +32,27 @@ public class Server {
                 .dataDir(lsmDir)
                 .build();
 
-        for (int runs = 1; runs >= 1; runs--) {
-            // try (LsmDb db = new LsmDbImpl(config)) {
-            // db.compact();
-            // for (int i = 0; i < 100000; i++) {
-            // db.put(String.format("%d_key%d", runs, i).getBytes(),
-            // String.format("%d_bob%d", runs, i).getBytes());
-            // }
-            // // detele one half of keys
-            // for (int i = 50000; i < 100000; i += i) {
-            // db.delete(String.format("%d_key%d", runs, i).getBytes());
-            // }
-            // }
+        for (int runs = 100; runs >= 1; runs--) {
+            try (LsmDb db = new LsmDbImpl(config)) {
+                for (int i = 0; i < 100000; i++) {
+                    db.put(String.format("run%d_key%d", runs, i).getBytes(),
+                            String.format("run%d_value%d", runs, i).getBytes());
+                }
+                // detele one half of keys
+                for (int i = 50000; i < 100000; i += i) {
+                    db.delete(String.format("run%d_key%d", runs, i).getBytes());
+                }
+            }
 
             try (LsmDb db = new LsmDbImpl(config)) {
-                db.compact();
                 for (int i = 0; i < 50000; i++) {
-                    var value = db.get(String.format("%d_key%d", runs, i).getBytes());
-                    assert Arrays.equals(value, String.format("%d_bob%d", runs, i).getBytes());
+                    var value = db.get(String.format("run%d_key%d", runs, i).getBytes());
+                    assert Arrays.equals(value, String.format("run%d_value%d", runs, i).getBytes());
                 }
             }
         }
-    }
-
-    private static void sstFilesUsage() throws IOException {
-
-        String sstFileName = Instant.now().toString() + ".sst";
-        Path tempDir = Path.of("./.sst_dir/");
-        Path sstFile = tempDir.resolve(sstFileName);
-
-        try {
-            Files.createDirectory(tempDir);
-            LsmConfig config = LsmConfig.builder().dataDir(tempDir).build();
-
-            List<String[]> entries = IntStream.range(0, 100000)
-                    .mapToObj(i -> new String[] { String.format("key%d", i), String.format("value%d", i) })
-                    .sorted((l, r) -> l[0].compareTo(r[0]))
-                    .collect(Collectors.toList());
-            try (SsTableWriter writer = SsTableWriter.create(sstFile, config)) {
-                entries.forEach(entry -> {
-                    try {
-                        writer.add(entry[0].getBytes(), entry[1].getBytes());
-                    } catch (IOException e) {
-                        e.printStackTrace();
-                    }
-                });
-            }
-
-            try (SsTableReader reader = SsTableReader.open(sstFile)) {
-                for (var e : entries) {
-                    byte[] value = reader.get(e[0].getBytes());
-                    assert value != null;
-                    assert e[1].getBytes().equals(value);
-                }
-            }
-        } finally {
-            var size = Files.size(sstFile);
-            System.out.println("sst file " + size + "b, in Mb: " + size / 1024 + ", in Gb: " + size / (1024 * 1024));
-
-            try (var files = Files.walk(tempDir).sorted(Comparator.reverseOrder())) {
-                var it = files.iterator();
-                while (it.hasNext()) {
-                    Files.delete(it.next());
-                }
-            }
-            Files.deleteIfExists(tempDir);
+        try (LsmDb db = new LsmDbImpl(config)) {
+            db.compact();
         }
-    }
-
-    public static String bytesString(byte[] block) {
-        var sb = new StringBuilder();
-        for (var b : block) {
-            sb.append(String.format("0x%02X ", b));
-        }
-        return sb.toString();
-    }
-
-    // Raw bytes of block:
-    // 0x00 0x04 0x06 0x6B 0x65 0x79 0x30 0x76 0x61 0x6C 0x75 0x65 0x30 0x03 0x02
-    // 0x07 0x32 0x30 0x76 0x61 0x6C 0x75 0x65 0x32 0x30 0x00 0x00 0x00 0x00 0x00
-    // 0x00 0x00 0x01
-    public static void builderUsage() {
-
-        BlockBuilder builder = new BlockBuilder(4);
-
-        var entries = IntStream.range(0, 6)
-                .mapToObj(v -> new String[] { "k" + String.valueOf(v), "v" + String.valueOf(v) })
-                .sorted((lhs, rhs) -> lhs[0].compareTo(rhs[0])).collect(Collectors.toList());
-
-        entries.forEach(entry -> builder.add(entry[0].getBytes(), entry[1].getBytes()));
-
-        byte[] block = builder.finish();
-        System.out.println("block len: " + block.length);
-        assert block != null;
-        assert block.length > 0;
-
-        System.out.printf("all: {%s}\n", bytesString(block));
-
-        BlockIterator iter = new BlockIterator(block);
-        System.out.println(iter);
-        iter.seekToFirst();
-        System.out.println(iter);
-
-        entries.forEach(entry -> {
-            assert iter.valid();
-            assert entry[0].equals(new String(iter.key()));
-            assert entry[1].equals(new String(iter.value()));
-            iter.next();
-        });
-        assert iter.next() == false;
     }
 }

@@ -264,11 +264,11 @@ class BlockTest {
             new BlockBuilder(-1);
         });
 
-        assertThrows(IllegalArgumentException.class, () -> {
+        assertThrows(NullPointerException.class, () -> {
             builder.add(null, val("1"));
         });
 
-        assertThrows(IllegalArgumentException.class, () -> {
+        assertThrows(NullPointerException.class, () -> {
             builder.add(key("a"), null);
         });
 

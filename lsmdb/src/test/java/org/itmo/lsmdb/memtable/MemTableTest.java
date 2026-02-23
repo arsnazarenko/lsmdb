@@ -222,10 +222,10 @@ class MemTableTest {
     @Test
     void testNullKey() {
         MemTable memTable = new MemTable();
-        assertThrows(IllegalArgumentException.class, () -> {
+        assertThrows(NullPointerException.class, () -> {
             memTable.put(null, val("1"));
         });
-        assertThrows(IllegalArgumentException.class, () -> {
+        assertThrows(NullPointerException.class, () -> {
             memTable.get(null);
         });
     }
