@@ -10,5 +10,5 @@ plugins {
     id("org.gradle.toolchains.foojay-resolver-convention") version "1.0.0"
 }
 
-rootProject.name = "lab4"
-include("server", "client", "lsmdb")
+rootProject.name = "course-work-lsmdb"
+include("lsmdb", "client", "server", "grpc-api")

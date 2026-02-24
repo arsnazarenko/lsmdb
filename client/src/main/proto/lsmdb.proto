@@ -1,0 +1,45 @@
+syntax = "proto3";
+
+package org.itmo.lsmdb;
+
+option java_multiple_files = true;
+option java_package = "org.example.grpc";
+option java_outer_classname = "LsmDbProto";
+
+service LsmdbService {
+    rpc Get(GetRequest) returns (GetResponse);
+    rpc Put(PutRequest) returns (PutResponse);
+    rpc Delete(DeleteRequest) returns (DeleteResponse);
+    rpc Compact(CompactRequest) returns (CompactResponse);
+    rpc Close(CloseRequest) returns (CloseResponse);
+}
+
+message GetRequest {
+    bytes key = 1;
+}
+
+message GetResponse {
+    bool found = 1;
+    bytes value = 2;
+}
+
+message PutRequest {
+    bytes key = 1;
+    bytes value = 2;
+}
+
+message PutResponse {}
+
+message DeleteRequest {
+    bytes key = 1;
+}
+
+message DeleteResponse {}
+
+message CompactRequest {}
+
+message CompactResponse {}
+
+message CloseRequest {}
+
+message CloseResponse {}

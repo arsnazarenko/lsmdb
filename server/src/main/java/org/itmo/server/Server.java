@@ -3,12 +3,65 @@
  */
 package org.itmo.server;
 
-import org.itmo.lsmdb.LsmDb;
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.util.concurrent.TimeUnit;
+
+import org.itmo.lsmdb.*;
+import org.itmo.lsmdb.impl.LsmDbImpl;
+
+import io.grpc.ServerBuilder;
 
 public class Server {
+
     public static void main(String[] args) {
-        var lsmDbClass = LsmDb.class;
-        System.out.println(lsmDbClass.toString());
-        System.out.println("Hello from server");
+        ServerConfig config = ServerConfig.parseConfig(args);
+
+        try {
+
+            var lsmDir = Paths.get(config.getDir());
+            if (!Files.exists(lsmDir)) {
+                try {
+                    Files.createDirectories(lsmDir);
+                } catch (IOException e) {
+                    e.printStackTrace();
+                }
+            }
+
+            LsmConfig dbConfig = LsmConfig.builder()
+                    .dataDir(lsmDir)
+                    .build();
+
+            var db = new LsmDbImpl(dbConfig);
+
+            var grpcServer = ServerBuilder.forPort(config.getPort())
+                    .addService(new LsmDbServiceImpl(db))
+                    .build()
+                    .start();
+
+            System.out.println("gRPC server started on port " + config.getPort());
+
+            Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+                System.out.println("Shutting down gRPC server...");
+                try {
+                    grpcServer.shutdown().awaitTermination(5, TimeUnit.SECONDS);
+                    db.close();
+                } catch (Exception e) {
+                    e.printStackTrace();
+                }
+            }));
+
+            grpcServer.awaitTermination();
+
+        } catch (IOException e) {
+            System.err.println("Failed to create directory: " + e.getMessage());
+            e.printStackTrace();
+        } catch (InterruptedException e) {
+            System.err.println("Wait on grpc server failed: " + e.getMessage());
+            e.printStackTrace();
+        }
+
     }
+
 }
