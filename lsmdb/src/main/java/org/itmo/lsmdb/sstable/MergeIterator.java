@@ -5,17 +5,15 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.NoSuchElementException;
 import org.itmo.lsmdb.util.Util;
+import org.jspecify.annotations.Nullable;
 
 public final class MergeIterator implements Iterator<SsTableEntry> {
 
     private final List<Iterator<SsTableEntry>> iterators;
-    private SsTableEntry current;
-    private int currentIndex;
+    private @Nullable SsTableEntry current;
 
     public MergeIterator(List<Iterator<SsTableEntry>> iterators) {
         this.iterators = new ArrayList<>(iterators);
-        this.current = null;
-        this.currentIndex = -1;
         findNext();
     }
 
@@ -36,7 +34,6 @@ public final class MergeIterator implements Iterator<SsTableEntry> {
 
     private void findNext() {
         current = null;
-        currentIndex = -1;
 
         for (int i = 0; i < iterators.size(); i++) {
             Iterator<SsTableEntry> it = iterators.get(i);
@@ -44,7 +41,6 @@ public final class MergeIterator implements Iterator<SsTableEntry> {
                 SsTableEntry entry = it.next();
                 if (current == null || Util.compareKeys(entry.key(), current.key()) < 0) {
                     current = entry;
-                    currentIndex = i;
                 }
             }
         }

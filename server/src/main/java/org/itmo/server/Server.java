@@ -6,53 +6,62 @@ package org.itmo.server;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Paths;
-import java.util.Arrays;
-import org.itmo.lsmdb.LsmConfig;
-import org.itmo.lsmdb.LsmDb;
+import java.util.concurrent.TimeUnit;
+
+import org.itmo.lsmdb.*;
 import org.itmo.lsmdb.impl.LsmDbImpl;
+
+import io.grpc.ServerBuilder;
 
 public class Server {
 
     public static void main(String[] args) {
+        ServerConfig config = ServerConfig.parseConfig(args);
+
         try {
-            lsmDbUsage();
+
+            var lsmDir = Paths.get(config.getDir());
+            if (!Files.exists(lsmDir)) {
+                try {
+                    Files.createDirectories(lsmDir);
+                } catch (IOException e) {
+                    e.printStackTrace();
+                }
+            }
+
+            LsmConfig dbConfig = LsmConfig.builder()
+                    .dataDir(lsmDir)
+                    .build();
+
+            var db = new LsmDbImpl(dbConfig);
+
+            var grpcServer = ServerBuilder.forPort(config.getPort())
+                    .addService(new LsmDbServiceImpl(db))
+                    .build()
+                    .start();
+
+            System.out.println("gRPC server started on port " + config.getPort());
+
+            Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+                System.out.println("Shutting down gRPC server...");
+                try {
+                    grpcServer.shutdown().awaitTermination(5, TimeUnit.SECONDS);
+                    db.close();
+                } catch (Exception e) {
+                    e.printStackTrace();
+                }
+            }));
+
+            grpcServer.awaitTermination();
+
         } catch (IOException e) {
+            System.err.println("Failed to create directory: " + e.getMessage());
+            e.printStackTrace();
+        } catch (InterruptedException e) {
+            System.err.println("Wait on grpc server failed: " + e.getMessage());
             e.printStackTrace();
         }
+
     }
 
-    public static void lsmDbUsage() throws IOException {
-
-        var lsmDir = Paths.get("/tmp/lsmdb");
-        if (!Files.exists(lsmDir)) {
-            Files.createDirectory(lsmDir);
-
-        }
-        LsmConfig config = LsmConfig.builder()
-                .dataDir(lsmDir)
-                .build();
-
-        for (int runs = 100; runs >= 1; runs--) {
-            try (LsmDb db = new LsmDbImpl(config)) {
-                for (int i = 0; i < 100000; i++) {
-                    db.put(String.format("run%d_key%d", runs, i).getBytes(),
-                            String.format("run%d_value%d", runs, i).getBytes());
-                }
-                // detele one half of keys
-                for (int i = 50000; i < 100000; i += i) {
-                    db.delete(String.format("run%d_key%d", runs, i).getBytes());
-                }
-            }
-
-            try (LsmDb db = new LsmDbImpl(config)) {
-                for (int i = 0; i < 50000; i++) {
-                    var value = db.get(String.format("run%d_key%d", runs, i).getBytes());
-                    assert Arrays.equals(value, String.format("run%d_value%d", runs, i).getBytes());
-                }
-            }
-        }
-        try (LsmDb db = new LsmDbImpl(config)) {
-            db.compact();
-        }
-    }
 }

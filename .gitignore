@@ -2,32 +2,15 @@
 .gradle
 
 # Ignore Gradle build output directory
+build
 
 # Ignore Kotlin plugin data
 .kotlin
 
-build/
-bin/
-
-AGENTS.md
-
-**/build/
-!**/src/**/build/
-
-# Ignore Gradle GUI config
-gradle-app.setting
-
-# Avoid ignoring Gradle wrapper jar file (.jar files are usually ignored)
-!gradle-wrapper.jar
-
-# Avoid ignore Gradle wrappper properties
-!gradle-wrapper.properties
-
-# Cache of project
-
-# Eclipse Gradle plugin generated files
-.settings/
+bin
+.settings
 .project
 .classpath
 .factorypath
 .gradletasknamecache
+

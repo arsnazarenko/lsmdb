@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <projectDescription>
 	<name>course-work-lsmdb-lab4</name>
-	<comment>Project course-work-lsmdb created by Buildship.</comment>
+	<comment>Project lab4 created by Buildship.</comment>
 	<projects>
 	</projects>
 	<buildSpec>
@@ -16,7 +16,7 @@
 	</natures>
 	<filteredResources>
 		<filter>
-			<id>1771850334768</id>
+			<id>1771946461825</id>
 			<name></name>
 			<type>30</type>
 			<matcher>
