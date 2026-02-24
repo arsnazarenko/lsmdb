@@ -25,11 +25,11 @@ API:
 Структура:
 ```
 Root project 'course-work-lsmdb'
++--- Project ':grpc-api'        # shared generated grpc files
 +--- Project ':client'          # grpc client
 +--- Project ':lsmdb'           # embeddable kv storage library
 \--- Project ':server'          # kv storage grpc server
 ```
-
 
 ## lsmdb
 Библиотека на языке Java реализующая key value хранилище
@@ -77,4 +77,14 @@ public class App {
 ```
 
 
-TODO: Сервер с grpc интерфейсом и Клиент
+## server
+
+```bash
+gradle server:run --args="-d /tmp/lsmdb -p 50051"
+```
+
+## client
+
+```bash
+gradle client:run --args="localhost:50051"
+```
